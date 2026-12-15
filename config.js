@@ -1,1 +1,1 @@
-self.MT_SCORE_URL = '';  // Sıralama sunucusunun adresi (Google Apps Script). Boşsa sıralama kapalı.
+self.MT_SCORE_URL = 'https://script.google.com/macros/s/AKfycbxq9ZxIILl911ooR0oYHXwR58nBflzPKUrqF4YEes4lANQJBcQP9CBbNf2Atk1-hRcVCg/exec';  // Sıralama sunucusunun adresi (Google Apps Script). Boşsa sıralama kapalı.
