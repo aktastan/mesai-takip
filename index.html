@@ -157,6 +157,10 @@
   .chips .rowx .chip{font-size:13.5px;padding:12px 4px}
   .chip.on{background:var(--blue);border-color:var(--blue);color:#04162e}
   .ver{text-align:right;font-size:11.5px;color:var(--muted);opacity:.8;margin:14px 4px 0}
+  .tg{width:42px;height:24px;border-radius:99px;background:var(--card2);border:1px solid var(--line);position:relative;flex:none;transition:background .2s}
+  .tg::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+  .tg.on{background:var(--green);border-color:var(--green)}
+  .tg.on::after{transform:translateX(18px);background:#fff}
   .ntres{font-size:13px;color:var(--muted);margin:-2px 4px 8px;line-height:1.5}
   .ntres:empty{display:none}
   .drawer .ver{text-align:center;margin-top:22px}
@@ -249,6 +253,7 @@
 <nav>
   <button class="on" data-v="vToday">Bugün</button>
   <button data-v="vHist">Geçmiş</button>
+  <button data-v="vGame">Oyun</button>
 </nav>
 
 <main>
@@ -306,6 +311,9 @@
     <div class="ver" id="verToday"></div>
   </section>
 
+  <!-- OYUN -->
+  <section class="view" id="vGame"><div id="game"></div></section>
+
   <!-- GEÇMİŞ -->
   <section class="view" id="vHist">
     <h3>Geçmiş günler</h3>
@@ -325,8 +333,8 @@
   <div class="rules"><b>Hafta içi</b>Net hedef 8 sa 45 dk<br>Mola hakkı 1 sa 15 dk<br>En erken çıkış 18:00</div>
   <div class="rules"><b>Cumartesi</b>Net hedef 5 sa<br>Mola hakkı 1 sa<br>En erken çıkış 14:00</div>
   <div class="rules"><b>Pazar</b>Tatil · kural ve zorunluluk yok</div>
-  <div class="grp">Deneme</div>
-  <button class="it" data-m="notifTest"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>Bildirim testi</button>
+  <div class="grp">Bildirim</div>
+  <button class="it" data-m="notifToggle"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg><span style="flex:1">Bildirim çubuğunda göster</span><span class="tg" id="notifSw"></span></button>
   <div class="ntres" id="ntRes"></div>
   <div class="grp">Sıfırlama</div>
   <button class="it danger" data-m="resetToday"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Bugünü sıfırla</button>
@@ -336,117 +344,56 @@
 
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 
+<script src="core.js"></script>
+<script src="config.js"></script>
+<script src="words.js"></script>
+<script src="game.js"></script>
 <script>
 (() => {
-  // ---------- Kurallar ----------
-  const HOUR = 3600e3, MIN = 60e3;
-  const START_H = 8;                     // mesai başlangıcı
-  const LATE_H = 8, LATE_M = 30;         // bu saatten sonra giriş = geç giriş notu
-  function rules(key){
-    const [y,m,d] = parts(key); const dow = new Date(y,m-1,d).getDay();
-    if (dow === 0) return { name:'Pazar · tatil', off:true, req:0, endH:0, allow:0 };
-    if (dow === 6) return { name:'Cumartesi', req: 5*HOUR, endH:14, allow: 1*HOUR };
-    return { name:'Hafta içi', req: 8*HOUR + 45*MIN, endH:18, allow: HOUR + 15*MIN };
-  }
-  const VERSION = 'v1.4.1';
+  // ---------- Kurallar ve yardımcılar: core.js ----------
+  const { HOUR, MIN, DAYS, MONTHS, pad, dayKey, parts, at, dayEnd, hm, hms, dur, durTxt, niceDate, pct, rules, calc } = MT;
+  const VERSION = 'v1.5';
   const SPOTS = ['P1','P2','P3','P4','P5','P6','P7','P8','P9','Açık Otopark','Lojman Sokağı','TOKİ Önü'];
   const KEY = 'mesaiTakip_v1', PREF = 'mesaiTakip_pref';
 
-  const DAYS = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
-  const MONTHS = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
-
-  // ---------- Yardımcılar ----------
   const $ = id => document.getElementById(id);
-  const pad = n => String(n).padStart(2,'0');
-  const dayKey = (d = new Date()) => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-  function parts(key){ return key.split('-').map(Number); }
-  const at = (key,h,m=0,s=0) => { const [y,mo,d] = parts(key); return new Date(y,mo-1,d,h,m,s).getTime(); };
-  const dayEnd = key => { const [y,mo,d] = parts(key); return new Date(y,mo-1,d+1).getTime(); };
-  const hm = t => { const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); };
-  const hms = t => { const d = new Date(t); return hm(t)+':'+pad(d.getSeconds()); };
-  const dur = (ms, sec = true) => {
-    ms = Math.max(0, ms); const s = Math.floor(ms/1000);
-    const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
-    return sec ? `${h}:${pad(m)}:${pad(x)}` : `${h}:${pad(m)}`;
-  };
-  const durTxt = ms => { const m = Math.floor(Math.max(0,ms)/60000); const h = Math.floor(m/60);
-    return h ? `${h} sa ${m%60} dk` : `${m} dk`; };
-  const niceDate = key => { const [y,mo,d] = parts(key); const dt = new Date(y,mo-1,d);
-    return `${d} ${MONTHS[mo-1]} ${DAYS[dt.getDay()]}`; };
-  const pct = (a,b) => Math.round(a / b * 100);
 
   // ---------- Veri ----------
-  // day = { date:'YYYY-MM-DD', events:[{type:'in'|'out', t:ms}], ended:bool, endPushed:bool }
+  // day = { date:'YYYY-MM-DD', events:[{type:'in'|'out', t:ms}], ended:bool, endPushed:bool, target?, parking? }
+  // Kayıt: localStorage (hızlı açılış) + IndexedDB (bildirim butonları için, servis çalışanı da yazar)
   let S, P;
   function load(){
     try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ S = {}; }
-    if (!S.today) S.today = null;
-    if (!Array.isArray(S.history)) S.history = [];
+    S = MT.normalize(S);
     try { P = JSON.parse(localStorage.getItem(PREF)) || {}; } catch(e){ P = {}; }
   }
-  function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+  // IndexedDB'deki kayıt daha yeniyse onu al (bildirimden basılmış olabilir)
+  async function syncFromDB(){
+    try {
+      const d = await MT.idbGet('state');
+      if (d && (d.updatedAt || 0) > (S.updatedAt || 0)){ S = MT.normalize(d); localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+      if (!d) await MT.idbSet('state', S);   // ilk açılış: mevcut kayıtları aktar
+    } catch(e){}
+    return false;
+  }
+  function save(){
+    S.updatedAt = Date.now();
+    localStorage.setItem(KEY, JSON.stringify(S));
+    MT.idbSet('state', JSON.parse(JSON.stringify(S))).catch(()=>{});
+    updateNotif();
+  }
   function savePref(){ localStorage.setItem(PREF, JSON.stringify(P)); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 
   function rollover(){
-    const k = dayKey();
-    if (S.today && S.today.date !== k){
-      if (S.today.events.length){
-        S.history = S.history.filter(d => d.date !== S.today.date);
-        S.history.push(S.today);
-        S.history.sort((a,b) => b.date.localeCompare(a.date));
-      }
-      S.today = null; save();
-    }
-    if (!S.today){ S.today = { date:k, events:[], ended:false }; save(); return true; }
-    return false;
-  }
-
-  // ---------- Hesap ----------
-  function calc(day, now = Date.now()){
-    const R = rules(day.date);
-    const cap = Math.min(now, dayEnd(day.date));
-    const ev = day.events; let work = 0, brk = 0; const breaks = [], segs = [];
-    for (let i=0;i<ev.length;i++){
-      const e = ev[i], n = ev[i+1];
-      if (e.type === 'in'){
-        const end = n ? n.t : cap; work += Math.max(0, end - e.t);
-        segs.push({ k:'w', s:e.t, e:end, live:!n });
-      } else if (n){
-        breaks.push({ s:e.t, e:n.t }); brk += n.t - e.t; segs.push({ k:'b', s:e.t, e:n.t });
-      } else if (!day.ended){
-        breaks.push({ s:e.t, e:null, live:true }); brk += Math.max(0, cap - e.t);
-        segs.push({ k:'b', s:e.t, e:cap, live:true });
-      }
-    }
-    const first = ev.length ? ev[0].t : null;
-    const last = ev.length ? ev[ev.length-1] : null;
-    const floor = at(day.date, R.endH);
-    const earliest = first && !R.off ? Math.max(floor, first + R.req + brk) : null;
-    // tam mola hakkı kullanılırsa çıkış: erken girenin payı 18:00'e kadar genişler
-    const base = first && !R.off ? Math.max(floor - first - R.req, R.allow) : R.allow;
-    const fullExit = first && !R.off ? first + R.req + Math.max(brk, base) : null;
-    const target = !R.off && day.target ? day.target : null;
-    const planT = R.off ? null : (target || floor);
-    const budget = first && planT ? planT - first - R.req : null;
-    let status = 'none';
-    if (day.ended) status = 'end';
-    else if (last) status = last.type === 'in' ? 'in' : 'out';
-    const late = !R.off && first && first > at(day.date, LATE_H, LATE_M, 59);
-    const exitT = day.ended && last ? last.t : null;
-    const longest = breaks.reduce((m,b) => Math.max(m, (b.e || cap) - b.s), 0);
-    return { R, work, brk, breaks, segs, first, earliest, base, fullExit, target, planT, budget, floor, status, late, exitT, cap, longest,
-             remaining: Math.max(0, R.req - work) };
+    const ch = MT.rollover(S);
+    if (ch) save();
+    return ch;
   }
 
   // ---------- İşlemler ----------
-  function push(type){ const d = S.today; d.events.push({ type, t: Date.now() }); d.ended = false; d.endPushed = false; save(); render(); }
-  function endDay(){
-    const d = S.today, ev = d.events; if (!ev.length) return;
-    d.endPushed = ev[ev.length-1].type === 'in';
-    if (d.endPushed) ev.push({ type:'out', t: Date.now() });
-    d.ended = true; save(); render();
-  }
+  function push(type){ if (MT.applyAction(S, type)) { save(); } render(); }
+  function endDay(){ if (MT.applyAction(S, 'end')) { save(); } render(); }
   function undo(){
     const d = S.today; if (!d.events.length) return;
     const last = d.events[d.events.length-1];
@@ -460,7 +407,7 @@
 
   // ---------- Çizim ----------
   let modeKey = '';
-  const afterEnd = () => Date.now() >= at(S.today.date, rules(S.today.date).endH);
+  const afterEnd = () => MT.afterEnd(S);
 
   function renderActions(){
     const c = calc(S.today); const a = $('actions'); const six = afterEnd();
@@ -665,7 +612,7 @@
       ${pk ? '<button class="rst" data-park="__clear" style="margin-top:10px">Seçimi kaldır</button>' : ''}`;
   }
 
-  function render(){ rollover(); renderActions(); renderHistory(); syncPlanInput(); renderParking(); tick(); }
+  function render(){ rollover(); renderActions(); renderHistory(); syncPlanInput(); renderParking(); tick(); updateNotif(); }
 
   // ---------- Tema ----------
   const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -792,6 +739,7 @@
     if (ds.v){
       document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === t));
       document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === ds.v));
+      if (ds.v === 'vGame'){ if (!gameMounted){ gameMounted = true; MTGame.mount($('game')); } else MTGame.refresh(); }
       window.scrollTo(0,0); return;
     }
     if (ds.h !== undefined) return openDetail(+ds.h);
@@ -802,7 +750,7 @@
       else S.today.parking = { spot: ds.park, t: Date.now() };
       save(); renderParking(); return;
     }
-    if (ds.m === 'notifTest') return notifTest();
+    if (ds.m === 'notifToggle') return toggleNotif();
     if (ds.m === 'planReset'){ S.today.target = null; save(); render(); return; }
     if (ds.m === 'edit'){ closeDrawer(); return openEditor('today'); }
     if (ds.m === 'endearly'){ if (confirm('Gün şimdi bitirilsin mi?')){ closeDrawer(); endDay(); } return; }
@@ -822,37 +770,49 @@
   });
   $('menuBtn').addEventListener('click', openDrawer);
   $('undoBtn').addEventListener('click', undo);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden){ load(); render(); } });
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden){ load(); await syncFromDB(); render(); } });
   window.addEventListener('storage', () => { load(); render(); });
 
   $('verToday').textContent = 'Mesai Takip ' + VERSION;
   $('verMenu').textContent = 'Mesai Takip ' + VERSION;
-  // ---------- Site: çevrimdışı çalışma + bildirim testi ----------
-  let swReg = null;
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  // ---------- Site: çevrimdışı çalışma + bildirim çubuğu ----------
+  let swReg = null, gameMounted = false;
+  const canSW = 'serviceWorker' in navigator && location.protocol.startsWith('http');
+  const canNotif = canSW && 'Notification' in window;
+  if (canSW){
     navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+    // bildirimden bir butona basılınca servis çalışanı haber verir
+    navigator.serviceWorker.addEventListener('message', async e => {
+      if (e.data && e.data.type === 'state'){ if (await syncFromDB()) render(); }
+    });
   }
-  async function notifTest(){
-    const out = $('ntRes');
-    const say = t => { out.innerHTML = t; };
-    if (!location.protocol.startsWith('http')) return say('⚠️ Bildirim sadece site adresinden açılınca çalışır (indirilen dosyada çalışmaz).');
-    if (!('Notification' in window) || !('serviceWorker' in navigator)) return say('❌ Bu tarayıcı bildirimleri desteklemiyor.');
+  const getReg = () => swReg ? Promise.resolve(swReg) : navigator.serviceWorker.ready;
+  let notifTimer = null;
+  function updateNotif(){
+    if (!P.notif || !canNotif || Notification.permission !== 'granted') return;
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => getReg().then(reg => MT.showStatus(reg, S)).catch(()=>{}), 300);
+  }
+  async function closeNotif(){
+    if (!canSW) return;
+    try { const reg = await getReg(); (await reg.getNotifications({ tag:'mesai-status' })).forEach(n => n.close()); } catch(e){}
+  }
+  function renderNotifToggle(msg){
+    const on = !!P.notif && canNotif && Notification.permission === 'granted';
+    $('notifSw').classList.toggle('on', on);
+    $('ntRes').innerHTML = msg !== undefined ? msg : (on ? 'Durumun bildirim çubuğunda. Butonlarla uygulamayı açmadan kayıt yapabilirsin.' : '');
+  }
+  async function toggleNotif(){
+    if (P.notif){ P.notif = false; savePref(); await closeNotif(); return renderNotifToggle(''); }
+    if (!canNotif) return renderNotifToggle('Bildirim sadece site adresinden açılınca çalışır.');
     let perm = Notification.permission;
     if (perm === 'default') perm = await Notification.requestPermission();
-    if (perm !== 'granted') return say('❌ Bildirim izni verilmedi (' + perm + '). Chrome → Site ayarları → Bildirimler kısmından izin verilebilir. İzin verilemiyorsa şirket ayarı engelliyor olabilir.');
-    try {
-      const reg = swReg || await navigator.serviceWorker.ready;
-      await reg.showNotification('Mesai Takip · Test', {
-        body: 'Bildirim çubuğunu aç ve aşağıdaki butonlardan birine bas. Sayfa açılmadan yeni bir bildirim gelirse butonlar çalışıyor demektir.',
-        tag: 'mesai-test', renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
-        timestamp: Date.now() - 23 * 60000,
-        actions: [{ action:'a', title:'☕ Molaya çık' }, { action:'b', title:'🏢 Ofise girdim' }]
-      });
-      say('✅ Bildirim gönderildi. Şimdi bildirim çubuğuna bak:<br>1) Bildirim geldi mi?<br>2) Butonlar görünüyor mu?<br>3) Butona basınca uygulama açılmadan "çalıştı" bildirimi geldi mi?<br>4) Bildirimin üstünde "23 dk" gibi bir süre yazıyor mu?');
-    } catch(e){ say('❌ Bildirim gösterilemedi: ' + e.message); }
+    if (perm !== 'granted') return renderNotifToggle('Bildirim izni yok. Chrome → Site ayarları → Bildirimler kısmından izin verebilirsin.');
+    P.notif = true; savePref(); renderNotifToggle(); updateNotif();
   }
 
-  load(); applyTheme(); render();
+  load(); applyTheme(); render(); renderNotifToggle();
+  syncFromDB().then(ch => { if (ch) render(); });
   setInterval(tick, 1000);
 })();
 </script>
