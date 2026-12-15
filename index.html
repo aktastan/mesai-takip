@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1118">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Mesai Takip</title>
+<style>
+  :root{
+    --bg:#0b1118; --bg2:#101b27; --card:rgba(24,33,44,.82); --card2:rgba(40,52,66,.7);
+    --line:rgba(255,255,255,.08); --text:#e8eef5; --muted:#8d9cad;
+    --green:#34c77b; --orange:#f5a524; --red:#ef5b5b; --blue:#4c9aff;
+    --sil:#9fc3ff; --silOp:.07; --shadow:0 8px 30px rgba(0,0,0,.35);
+    --navbg:rgba(12,18,26,.92);
+  }
+  [data-theme=light]{
+    --bg:#e9eff5; --bg2:#f6f9fc; --card:rgba(255,255,255,.86); --card2:rgba(226,233,241,.9);
+    --line:rgba(15,30,50,.09); --text:#14212f; --muted:#5c6b7b;
+    --green:#1c9f5c; --orange:#d98300; --red:#d64545; --blue:#2f7ae5;
+    --sil:#1d3f6b; --silOp:.07; --shadow:0 6px 24px rgba(20,40,70,.12);
+    --navbg:rgba(255,255,255,.94);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  body{min-height:100vh;padding-bottom:84px;
+    background:radial-gradient(120% 70% at 85% 0%,var(--bg2),var(--bg) 60%) fixed;
+    transition:background .3s,color .3s}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ---- arka plan siluetleri ---- */
+  .sky{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;color:var(--sil);opacity:var(--silOp)}
+  .sky svg{position:absolute;fill:currentColor}
+  .sky .p1{width:300px;top:60px;right:-70px;transform:rotate(28deg)}
+  .sky .p2{width:280px;bottom:110px;left:-80px;transform:rotate(-18deg)}
+  .sky .p3{width:170px;top:46%;right:-20px;transform:rotate(-40deg)}
+  .sky .trail{position:absolute;height:2px;width:220px;background:linear-gradient(90deg,transparent,currentColor);border-radius:2px}
+
+  header,main,nav,.drawer,.ov{position:relative;z-index:1}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 12px 6px 18px;max-width:560px;margin:0 auto}
+  header .date{font-size:16px;font-weight:600}
+  header .date small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+  .hbtns{display:flex;gap:6px}
+  .ib{width:42px;height:42px;border-radius:13px;border:1px solid var(--line);background:var(--card);
+    color:var(--text);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)}
+  .ib svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ib.on{color:var(--green);border-color:var(--green)}
+  main{padding:0 16px;max-width:560px;margin:0 auto}
+  .view{display:none}.view.on{display:block}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+  .status{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;
+    padding:7px 13px;border-radius:99px;background:var(--card);border:1px solid var(--line);margin:8px 0 4px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+  .s-in .dot{background:var(--green);box-shadow:0 0 0 4px color-mix(in srgb,var(--green) 25%,transparent);animation:pulse 2s infinite}
+  .s-out .dot{background:var(--orange);box-shadow:0 0 0 4px color-mix(in srgb,var(--orange) 25%,transparent);animation:pulse 2s infinite}
+  .s-end .dot{background:var(--blue)}
+  @keyframes pulse{50%{opacity:.45}}
+  .tag{display:inline-block;margin-left:6px;font-size:12px;border-radius:99px;padding:4px 10px;vertical-align:middle}
+  .late{color:var(--orange);border:1px solid color-mix(in srgb,var(--orange) 45%,transparent)}
+  .dtype{color:var(--muted);border:1px solid var(--line)}
+
+  .hero{padding:18px 16px 16px;margin-top:10px;text-align:center}
+  .big .lbl{font-size:12px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .big .val{font-size:66px;font-weight:750;letter-spacing:-1.5px;line-height:1.08}
+  .big.paused .val{opacity:.45}
+  .bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin:8px 4px 4px}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#7be0a8);width:0;transition:width .5s;border-radius:99px}
+  .bar.o>i{background:linear-gradient(90deg,var(--orange),#ffcf6e)}
+  .bar.over>i{background:var(--red)}
+  .pct{font-size:12px;color:var(--muted);text-align:right;margin:0 4px}
+  .brk{margin-top:12px}
+  .brk .val{font-size:28px;font-weight:650;color:var(--orange)}
+  .brk .lbl{font-size:13px;color:var(--muted)}
+  .brk.paused .val{opacity:.55}
+
+  .exit{padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+  .exit .lbl{font-size:13px;color:var(--muted)}
+  .exit .t{font-size:42px;font-weight:750;color:var(--green);letter-spacing:-.5px}
+  .exit .r{text-align:right}
+  .exit .r .v{font-size:21px;font-weight:650}
+  .done{color:var(--green)!important}
+  .exit .note{font-size:13px;color:var(--muted);margin-top:2px}
+  .plan{padding:14px 16px;margin-top:10px}
+  .plan .prow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .plan .pt1{font-size:15px;font-weight:650}
+  .plan .pt2{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .plan input[type=time]{font-size:20px;font-weight:650;padding:8px 10px}
+  .plan .pres{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+  .plan .pres b.big2{display:block;font-size:26px;color:var(--text);font-weight:750;margin-bottom:2px}
+  .plan .pres .ok{color:var(--green)} .plan .pres .bad{color:var(--red)}
+  .rst{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:12.5px;padding:6px 0 0;font-family:inherit}
+
+  .actions{display:flex;gap:10px;margin:16px 0 4px}
+  .btn{flex:1;border:none;border-radius:18px;padding:21px 10px;font-size:19px;font-weight:700;color:#fff;
+    cursor:pointer;transition:transform .08s;font-family:inherit;box-shadow:var(--shadow)}
+  .btn:active{transform:scale(.97)}
+  .btn.green{background:linear-gradient(135deg,#3fd688,#22a862);color:#05210f}
+  .btn.orange{background:linear-gradient(135deg,#ffbb45,#ec9a12);color:#2b1a00}
+  .btn.blue{background:linear-gradient(135deg,#6aaeff,#3b82f0);color:#04162e}
+  .btn.ghost{background:var(--card2);color:var(--text);font-weight:600;box-shadow:none}
+  .btn small{display:block;font-size:12px;font-weight:500;opacity:.8;margin-top:3px}
+  .undo{display:block;margin:6px auto 0;background:none;border:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:8px}
+
+  h3{font-size:13px;color:var(--muted);font-weight:650;margin:22px 4px 9px;text-transform:uppercase;letter-spacing:.08em}
+
+  /* özet */
+  .sum{padding:16px}
+  .meter{margin-bottom:14px}
+  .meter .top{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+  .meter .top b{font-size:22px}
+  .meter .sub{font-size:12px;color:var(--muted);margin-top:4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .grid div{background:var(--card2);border-radius:13px;padding:10px 12px}
+  .grid span{display:block;font-size:12px;color:var(--muted)}
+  .grid b{font-size:17px}
+
+  /* günlük şerit + akış */
+  .strip{position:relative;height:16px;background:var(--card2);border-radius:99px;overflow:hidden;margin:4px 0 6px}
+  .strip i{position:absolute;top:0;bottom:0}
+  .strip .w{background:var(--green)} .strip .b{background:var(--orange)}
+  .strip .nowl{width:2px;background:var(--text);opacity:.7}
+  .strip .tgt{width:2px;background:var(--blue)}
+  .slbl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:10px 0 2px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .flow{padding:14px 16px 6px}
+  .fl{display:flex;gap:12px}
+  .fl .rail{display:flex;flex-direction:column;align-items:center;width:14px}
+  .fl .pt{width:12px;height:12px;border-radius:50%;border:3px solid var(--muted);background:var(--bg);margin-top:3px;flex:none}
+  .fl .ln{flex:1;width:3px;border-radius:3px;margin:3px 0;min-height:30px}
+  .fl .ln.w{background:color-mix(in srgb,var(--green) 60%,transparent)}
+  .fl .ln.b{background:repeating-linear-gradient(var(--orange) 0 5px,transparent 5px 9px)}
+  .fl .ln.live{animation:pulse 1.6s infinite}
+  .fl .tx{flex:1;padding-bottom:6px}
+  .fl .ev{display:flex;justify-content:space-between;font-size:15px;font-weight:600}
+  .fl .seg{font-size:13px;color:var(--muted);padding:8px 0 12px}
+  .fl .seg b{font-weight:650}
+  .pt.in{border-color:var(--green)} .pt.out{border-color:var(--orange)} .pt.end{border-color:var(--blue);background:var(--blue)}
+  .park{padding:14px 16px 16px}
+  .park .ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  .park .ph b{font-size:16px}
+  .park .ph span{font-size:12.5px;color:var(--muted)}
+  .park .sel{font-size:14px;margin-bottom:12px;color:var(--muted)}
+  .park .sel b{font-size:22px;color:var(--text);margin-right:6px}
+  .chips{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .chip{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px 4px;
+    font-size:15px;font-weight:650;font-family:inherit;cursor:pointer}
+  .chip.wide{grid-column:span 5;font-size:14.5px;padding:12px 10px}
+  .chips .rowx{grid-column:span 5;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .chips .rowx .chip{font-size:13.5px;padding:12px 4px}
+  .chip.on{background:var(--blue);border-color:var(--blue);color:#04162e}
+  .ver{text-align:right;font-size:11.5px;color:var(--muted);opacity:.8;margin:14px 4px 0}
+  .ntres{font-size:13px;color:var(--muted);margin:-2px 4px 8px;line-height:1.5}
+  .ntres:empty{display:none}
+  .drawer .ver{text-align:center;margin-top:22px}
+  .empty{padding:16px;color:var(--muted);font-size:14px;text-align:center}
+
+  /* geçmiş */
+  .hday{padding:14px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+  .hday:last-child{border-bottom:none}
+  .hday .top{display:flex;justify-content:space-between;align-items:baseline}
+  .hday .d{font-weight:650;font-size:16px}
+  .hday .io{font-size:15px}
+  .hday .bot{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:5px;flex-wrap:wrap}
+  .hday .bot b{color:var(--text);font-weight:650}
+  .warn{color:var(--orange)}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line);font-size:15px}
+  .row:last-child{border-bottom:none}
+  .row .sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+  nav{display:flex;gap:8px;max-width:560px;margin:4px auto 2px;padding:0 16px}
+  nav button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:13px;color:var(--muted);font-size:15px;
+    padding:11px 0;font-weight:650;font-family:inherit;cursor:pointer}
+  nav button.on{background:var(--green);border-color:var(--green);color:#05210f}
+
+  /* sağdan açılan menü */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .drawer{position:fixed!important;top:0;right:0;bottom:0;width:min(84vw,340px);background:var(--bg2);z-index:21;
+    transform:translateX(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:-10px 0 40px rgba(0,0,0,.35);
+    padding:calc(18px + env(safe-area-inset-top)) 16px 20px;overflow:auto;border-left:1px solid var(--line)}
+  .drawer.on{transform:none}
+  .drawer .dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .drawer .dh b{font-size:20px}
+  .drawer .grp{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:18px 4px 8px}
+  .drawer .it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+    color:var(--text);font-size:15.5px;padding:15px 14px;border-radius:14px;margin-bottom:8px;font-family:inherit;cursor:pointer}
+  .drawer .it svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .drawer .it.danger{color:var(--red)}
+  .rules{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.6}
+  .rules b{display:block;font-size:14px}
+  .rules + .rules{margin-top:8px}
+
+  /* alt sayfa (detay, düzenleme) */
+  .ov{position:fixed!important;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:30}
+  .ov.on{display:flex}
+  .sheet{background:var(--bg2);width:100%;max-width:560px;border-radius:22px 22px 0 0;
+    padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;animation:up .25s ease}
+  @keyframes up{from{transform:translateY(40px);opacity:.5}}
+  .sheet h2{margin:0 0 4px;font-size:19px}
+  .sheet .hint{font-size:13px;color:var(--muted);margin:0 0 14px}
+  .sheet .list{background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+  .erow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .erow .k{flex:1;font-size:15px}
+  .erow .k small{display:block;color:var(--muted);font-size:12px}
+  input[type=time]{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:16px;font-family:inherit}
+  [data-theme=dark] input[type=time]{color-scheme:dark}
+  .del{background:none;border:1px solid color-mix(in srgb,var(--red) 40%,transparent);color:var(--red);border-radius:10px;padding:8px 10px;font-size:13px}
+  .addb{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  .addb span{font-size:14px;color:var(--muted)}
+  .sbtns{display:flex;gap:10px;margin-top:16px}
+  .sbtns .btn{padding:15px;font-size:16px}
+  .err{color:var(--red);font-size:14px;margin-top:10px;min-height:1em}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .stats span{display:block;font-size:12px;color:var(--muted)}
+  .stats b{font-size:18px}
+
+</style>
+</head>
+<body>
+
+<!-- Arka plan: özgün, stilize İHA/İKA siluetleri -->
+<div class="sky" aria-hidden="true">
+  <!-- jet motorlu, kanardlı, çift dikey kuyruklu İKA (üstten görünüş) -->
+  <svg class="p1" viewBox="0 0 200 200"><path d="M100 14 C104 22 107 36 109 54 L112 84 L166 128 L167 140 L120 137 L118 150 L130 160 L130 166 L104 162 L100 170 L96 162 L70 166 L70 160 L82 150 L80 137 L33 140 L34 128 L88 84 L91 54 C93 36 96 22 100 14Z M91 62 L66 76 L66 81 L91 73Z M109 62 L134 76 L134 81 L109 73Z"/><path d="M86 126 L76 150 L80 152 L90 130Z M114 126 L124 150 L120 152 L110 130Z" opacity=".7"/></svg>
+  <!-- uzun kanatlı, ters V kuyruklu, itici pervaneli SİHA -->
+  <svg class="p2" viewBox="0 0 200 200"><path d="M100 42 C104 42 106 48 106 56 L106 86 L196 90 L196 96 L106 100 L105 142 L134 160 L132 166 L102 152 L100 156 L98 152 L68 166 L66 160 L95 142 L94 100 L4 96 L4 90 L94 86 L94 56 C94 48 96 42 100 42Z"/><rect x="84" y="156" width="32" height="3" rx="1.5"/></svg>
+  <!-- V kuyruklu, büyük gövdeli SİHA -->
+  <svg class="p3" viewBox="0 0 200 200"><path d="M100 30 C106 30 109 40 109 52 L110 84 L188 92 L188 100 L110 104 L108 140 L136 168 L131 173 L103 152 L100 160 L97 152 L69 173 L64 168 L92 140 L90 104 L12 100 L12 92 L90 84 L91 52 C91 40 94 30 100 30Z"/><rect x="85" y="158" width="30" height="3" rx="1.5"/></svg>
+  <span class="trail" style="top:180px;right:150px;transform:rotate(28deg)"></span>
+  <span class="trail" style="bottom:240px;left:120px;transform:rotate(-18deg);width:160px;opacity:.7"></span>
+</div>
+
+<header>
+  <div class="date" id="hdrDate"></div>
+  <div class="hbtns">
+    <button class="ib" id="themeBtn" aria-label="Tema"></button>
+    <button class="ib" id="menuBtn" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+<nav>
+  <button class="on" data-v="vToday">Bugün</button>
+  <button data-v="vHist">Geçmiş</button>
+</nav>
+
+<main>
+  <!-- BUGÜN -->
+  <section class="view on" id="vToday">
+    <div style="text-align:center">
+      <span class="status" id="status"><span class="dot"></span><span id="statusTxt"></span></span>
+      <span class="tag dtype" id="dayType"></span>
+      <span class="tag late" id="lateNote" style="display:none"></span>
+    </div>
+
+    <div class="card hero">
+      <div class="big" id="workBox">
+        <div class="lbl">Ofiste geçen süre</div>
+        <div class="val num" id="workVal">0:00:00</div>
+      </div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="brk" id="brkBox">
+        <div class="val num" id="brkVal">0:00:00</div>
+        <div class="lbl" id="brkLbl">Toplam mola</div>
+      </div>
+    </div>
+
+    <div class="card exit">
+      <div>
+        <div class="lbl" id="exitLbl">Tam mola ile çıkış</div>
+        <div class="t num" id="exitVal">--:--</div>
+        <div class="note num" id="exitNote"></div>
+      </div>
+      <div class="r">
+        <div class="lbl" id="remLbl">Kalan süre</div>
+        <div class="v num" id="remVal">-</div>
+      </div>
+    </div>
+
+    <div class="card plan" id="plan">
+      <div class="prow">
+        <div><div class="pt1">Hedefe göre mola</div><div class="pt2">Çıkmak istediğin saati seç</div></div>
+        <input type="time" id="planIn">
+      </div>
+      <div class="pres num" id="planRes"></div>
+    </div>
+
+    <div class="actions" id="actions"></div>
+    <button class="undo" id="undoBtn" style="display:none">Son işlemi geri al</button>
+
+    <h3>Bugünün özeti</h3>
+    <div class="card sum" id="summary"></div>
+
+    <h3>Bugünün akışı</h3>
+    <div class="card flow" id="flow"></div>
+
+    <h3>Otopark</h3>
+    <div class="card park" id="park"></div>
+    <div class="ver" id="verToday"></div>
+  </section>
+
+  <!-- GEÇMİŞ -->
+  <section class="view" id="vHist">
+    <h3>Geçmiş günler</h3>
+    <div class="card" id="histList" style="overflow:hidden"></div>
+  </section>
+</main>
+
+
+<!-- Sağdan açılan menü -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="dh"><b>Menü</b><button class="ib" data-m="close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="grp">Bugün</div>
+  <button class="it" data-m="edit"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Bugünün saatlerini düzenle</button>
+  <button class="it" data-m="endearly" id="endEarlyBtn"><svg viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>Günü şimdi bitir</button>
+  <div class="grp">Kurallar</div>
+  <div class="rules"><b>Hafta içi</b>Net hedef 8 sa 45 dk<br>Mola hakkı 1 sa 15 dk<br>En erken çıkış 18:00</div>
+  <div class="rules"><b>Cumartesi</b>Net hedef 5 sa<br>Mola hakkı 1 sa<br>En erken çıkış 14:00</div>
+  <div class="rules"><b>Pazar</b>Tatil · kural ve zorunluluk yok</div>
+  <div class="grp">Deneme</div>
+  <button class="it" data-m="notifTest"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>Bildirim testi</button>
+  <div class="ntres" id="ntRes"></div>
+  <div class="grp">Sıfırlama</div>
+  <button class="it danger" data-m="resetToday"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Bugünü sıfırla</button>
+  <button class="it danger" data-m="resetAll"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Tüm verileri sil</button>
+  <div class="ver" id="verMenu"></div>
+</aside>
+
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+
+<script>
+(() => {
+  // ---------- Kurallar ----------
+  const HOUR = 3600e3, MIN = 60e3;
+  const START_H = 8;                     // mesai başlangıcı
+  const LATE_H = 8, LATE_M = 30;         // bu saatten sonra giriş = geç giriş notu
+  function rules(key){
+    const [y,m,d] = parts(key); const dow = new Date(y,m-1,d).getDay();
+    if (dow === 0) return { name:'Pazar · tatil', off:true, req:0, endH:0, allow:0 };
+    if (dow === 6) return { name:'Cumartesi', req: 5*HOUR, endH:14, allow: 1*HOUR };
+    return { name:'Hafta içi', req: 8*HOUR + 45*MIN, endH:18, allow: HOUR + 15*MIN };
+  }
+  const VERSION = 'v1.4.1';
+  const SPOTS = ['P1','P2','P3','P4','P5','P6','P7','P8','P9','Açık Otopark','Lojman Sokağı','TOKİ Önü'];
+  const KEY = 'mesaiTakip_v1', PREF = 'mesaiTakip_pref';
+
+  const DAYS = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  const MONTHS = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+
+  // ---------- Yardımcılar ----------
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2,'0');
+  const dayKey = (d = new Date()) => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  function parts(key){ return key.split('-').map(Number); }
+  const at = (key,h,m=0,s=0) => { const [y,mo,d] = parts(key); return new Date(y,mo-1,d,h,m,s).getTime(); };
+  const dayEnd = key => { const [y,mo,d] = parts(key); return new Date(y,mo-1,d+1).getTime(); };
+  const hm = t => { const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+  const hms = t => { const d = new Date(t); return hm(t)+':'+pad(d.getSeconds()); };
+  const dur = (ms, sec = true) => {
+    ms = Math.max(0, ms); const s = Math.floor(ms/1000);
+    const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+    return sec ? `${h}:${pad(m)}:${pad(x)}` : `${h}:${pad(m)}`;
+  };
+  const durTxt = ms => { const m = Math.floor(Math.max(0,ms)/60000); const h = Math.floor(m/60);
+    return h ? `${h} sa ${m%60} dk` : `${m} dk`; };
+  const niceDate = key => { const [y,mo,d] = parts(key); const dt = new Date(y,mo-1,d);
+    return `${d} ${MONTHS[mo-1]} ${DAYS[dt.getDay()]}`; };
+  const pct = (a,b) => Math.round(a / b * 100);
+
+  // ---------- Veri ----------
+  // day = { date:'YYYY-MM-DD', events:[{type:'in'|'out', t:ms}], ended:bool, endPushed:bool }
+  let S, P;
+  function load(){
+    try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ S = {}; }
+    if (!S.today) S.today = null;
+    if (!Array.isArray(S.history)) S.history = [];
+    try { P = JSON.parse(localStorage.getItem(PREF)) || {}; } catch(e){ P = {}; }
+  }
+  function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+  function savePref(){ localStorage.setItem(PREF, JSON.stringify(P)); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+
+  function rollover(){
+    const k = dayKey();
+    if (S.today && S.today.date !== k){
+      if (S.today.events.length){
+        S.history = S.history.filter(d => d.date !== S.today.date);
+        S.history.push(S.today);
+        S.history.sort((a,b) => b.date.localeCompare(a.date));
+      }
+      S.today = null; save();
+    }
+    if (!S.today){ S.today = { date:k, events:[], ended:false }; save(); return true; }
+    return false;
+  }
+
+  // ---------- Hesap ----------
+  function calc(day, now = Date.now()){
+    const R = rules(day.date);
+    const cap = Math.min(now, dayEnd(day.date));
+    const ev = day.events; let work = 0, brk = 0; const breaks = [], segs = [];
+    for (let i=0;i<ev.length;i++){
+      const e = ev[i], n = ev[i+1];
+      if (e.type === 'in'){
+        const end = n ? n.t : cap; work += Math.max(0, end - e.t);
+        segs.push({ k:'w', s:e.t, e:end, live:!n });
+      } else if (n){
+        breaks.push({ s:e.t, e:n.t }); brk += n.t - e.t; segs.push({ k:'b', s:e.t, e:n.t });
+      } else if (!day.ended){
+        breaks.push({ s:e.t, e:null, live:true }); brk += Math.max(0, cap - e.t);
+        segs.push({ k:'b', s:e.t, e:cap, live:true });
+      }
+    }
+    const first = ev.length ? ev[0].t : null;
+    const last = ev.length ? ev[ev.length-1] : null;
+    const floor = at(day.date, R.endH);
+    const earliest = first && !R.off ? Math.max(floor, first + R.req + brk) : null;
+    // tam mola hakkı kullanılırsa çıkış: erken girenin payı 18:00'e kadar genişler
+    const base = first && !R.off ? Math.max(floor - first - R.req, R.allow) : R.allow;
+    const fullExit = first && !R.off ? first + R.req + Math.max(brk, base) : null;
+    const target = !R.off && day.target ? day.target : null;
+    const planT = R.off ? null : (target || floor);
+    const budget = first && planT ? planT - first - R.req : null;
+    let status = 'none';
+    if (day.ended) status = 'end';
+    else if (last) status = last.type === 'in' ? 'in' : 'out';
+    const late = !R.off && first && first > at(day.date, LATE_H, LATE_M, 59);
+    const exitT = day.ended && last ? last.t : null;
+    const longest = breaks.reduce((m,b) => Math.max(m, (b.e || cap) - b.s), 0);
+    return { R, work, brk, breaks, segs, first, earliest, base, fullExit, target, planT, budget, floor, status, late, exitT, cap, longest,
+             remaining: Math.max(0, R.req - work) };
+  }
+
+  // ---------- İşlemler ----------
+  function push(type){ const d = S.today; d.events.push({ type, t: Date.now() }); d.ended = false; d.endPushed = false; save(); render(); }
+  function endDay(){
+    const d = S.today, ev = d.events; if (!ev.length) return;
+    d.endPushed = ev[ev.length-1].type === 'in';
+    if (d.endPushed) ev.push({ type:'out', t: Date.now() });
+    d.ended = true; save(); render();
+  }
+  function undo(){
+    const d = S.today; if (!d.events.length) return;
+    const last = d.events[d.events.length-1];
+    const what = d.ended ? `Günü bitirme (${hm(last.t)})` :
+      (last.type === 'in' ? `Giriş (${hm(last.t)})` : `Molaya çıkış (${hm(last.t)})`);
+    if (!confirm(`Son işlem geri alınsın mı?\n\n${what}`)) return;
+    if (d.ended){ d.ended = false; if (d.endPushed) d.events.pop(); d.endPushed = false; }
+    else d.events.pop();
+    save(); render();
+  }
+
+  // ---------- Çizim ----------
+  let modeKey = '';
+  const afterEnd = () => Date.now() >= at(S.today.date, rules(S.today.date).endH);
+
+  function renderActions(){
+    const c = calc(S.today); const a = $('actions'); const six = afterEnd();
+    modeKey = c.status + (six ? '6' : '');
+    let h = '';
+    if (c.status === 'none') h = `<button class="btn green" data-a="in">Ofise girdim</button>`;
+    else if (c.status === 'in') {
+      h = `<button class="btn orange" data-a="out">Molaya çık</button>`;
+      if (six) h += `<button class="btn blue" data-a="end">Günü bitir<small>Çıkış yap</small></button>`;
+    } else if (c.status === 'out') {
+      h = `<button class="btn green" data-a="in">Ofise geri girdim</button>`;
+      if (six) h += `<button class="btn ghost" data-a="end">Günü bitir<small>${hm(S.today.events.at(-1).t)} çıkış sayılır</small></button>`;
+    } else h = `<button class="btn ghost" data-a="in">Tekrar ofise girdim<small>Aradaki süre mola sayılır</small></button>`;
+    a.innerHTML = h;
+    $('undoBtn').style.display = S.today.events.length ? 'block' : 'none';
+    $('endEarlyBtn').style.display = (c.status === 'in' || c.status === 'out') ? 'flex' : 'none';
+  }
+
+  function renderSummary(c){
+    const R = c.R;
+    if (R.off){
+      $('summary').innerHTML = `<div class="sub" style="color:var(--muted);font-size:14px;margin-bottom:12px">Pazar tatil: mesai zorunluluğu ve kural yok. Sadece süreleri sayar.</div>
+      <div class="grid">
+        <div><span>İlk giriş</span><b class="num">${c.first ? hm(c.first) : '--:--'}</b></div>
+        <div><span>Ofiste</span><b class="num">${dur(c.work,false)}</b></div>
+        <div><span>Mola</span><b class="num">${dur(c.brk,false)}</b></div>
+        <div><span>Mola sayısı</span><b class="num">${c.breaks.length}</b></div>
+      </div>`; return;
+    }
+    const bud = c.target && c.budget !== null ? Math.max(0, c.budget) : (c.first ? c.base : R.allow);
+    const wp = pct(c.work, R.req), bp = bud ? pct(c.brk, bud) : (c.brk ? 999 : 0);
+    const leftAllow = bud - c.brk;
+    const budNote = c.target ? ` (hedef ${hm(c.target)})` : '';
+    const diff = c.work - R.req;
+    $('summary').innerHTML = `
+      <div class="meter">
+        <div class="top"><span>Net mesai hedefi</span><b class="num ${wp>=100?'done':''}">%${wp}</b></div>
+        <div class="bar"><i style="width:${Math.min(100,wp)}%"></i></div>
+        <div class="sub num">${dur(c.work,false)} / ${dur(R.req,false)} · ${c.remaining ? 'kalan '+durTxt(c.remaining) : 'hedef tamamlandı ✓'}</div>
+      </div>
+      <div class="meter">
+        <div class="top"><span>Mola payı kullanımı</span><b class="num ${bp>100?'warn':''}">%${Math.min(bp,999)}</b></div>
+        <div class="bar o ${bp>100?'over':''}"><i style="width:${Math.min(100,bp)}%"></i></div>
+        <div class="sub num">${dur(c.brk,false)} / ${dur(bud,false)}${budNote} · ${leftAllow >= 0 ? 'kalan '+durTxt(leftAllow) : '<span class="warn">'+durTxt(-leftAllow)+' aşıldı → çıkış o kadar uzar</span>'}</div>
+      </div>
+      <div class="grid">
+        <div><span>İlk giriş</span><b class="num">${c.first ? hm(c.first) : '--:--'}</b></div>
+        <div><span>Mola sayısı</span><b class="num">${c.breaks.length}</b></div>
+        <div><span>En uzun mola</span><b class="num">${c.longest ? durTxt(c.longest) : '-'}</b></div>
+        <div><span>Eksik / fazla</span><b class="num ${diff>=0?'done':''}">${diff >= 0 ? '+'+dur(diff,false) : '−'+dur(-diff,false)}</b></div>
+      </div>`;
+  }
+
+  function renderFlow(c, day){
+    const el = $('flow');
+    if (!day.events.length){ el.innerHTML = `<div class="empty">Ofise girdiğinde günün akışı burada görünecek.</div>`; return; }
+    // şerit
+    const R = c.R;
+    const lo = Math.min(at(day.date, 7), c.first);
+    const endRef = c.exitT || c.cap;
+    const markT = day.ended ? c.earliest : (c.target || c.fullExit);
+    const hi = Math.max(at(day.date, R.off ? Math.max(new Date(endRef).getHours()+1, 12) : R.endH + 1), (markT || 0) + 30*MIN, endRef);
+    const X = t => ((t - lo) / (hi - lo) * 100).toFixed(2) + '%';
+    const W = (a,b) => ((b - a) / (hi - lo) * 100).toFixed(2) + '%';
+    let strip = c.segs.map(s => `<i class="${s.k}" style="left:${X(s.s)};width:${W(s.s,s.e)}"></i>`).join('');
+    if (markT) strip += `<i class="tgt" style="left:${X(markT)}"></i>`;
+    if (!day.ended && day.date === dayKey()) strip += `<i class="nowl" style="left:${X(c.cap)}"></i>`;
+    const hLo = new Date(lo).getHours(), hHi = Math.ceil((hi - at(day.date,0)) / HOUR);
+    const mid = Math.round((hLo + hHi) / 2);
+    let h = `<div class="strip">${strip}</div>
+      <div class="slbl num"><span>${pad(hLo)}:00</span><span>${pad(mid)}:00</span><span>${pad(Math.min(hHi,24))}:00</span></div>
+      <div class="legend"><span><i style="background:var(--green)"></i>Ofis</span><span><i style="background:var(--orange)"></i>Mola</span>${R.off ? '' : '<span><i style="background:var(--blue)"></i>' + (day.ended ? 'Gereken çıkış' : 'Çıkış hedefi') + '</span>'}</div>
+      <div style="height:14px"></div>`;
+    // dikey akış
+    const ev = day.events; let bi = 0;
+    for (let i=0;i<ev.length;i++){
+      const e = ev[i], n = ev[i+1];
+      const isExit = day.ended && i === ev.length-1;
+      let title, cls;
+      if (e.type === 'in'){ title = i === 0 ? 'Ofise giriş' : 'Ofise dönüş'; cls = 'in'; }
+      else if (isExit){ title = 'Günün çıkışı'; cls = 'end'; }
+      else { bi++; title = `${bi}. molaya çıkış`; cls = 'out'; }
+      let seg = '', ln = '';
+      if (!isExit){
+        const live = !n; const end = n ? n.t : c.cap;
+        if (e.type === 'in'){ seg = `Ofiste · <b class="num">${live ? dur(end-e.t)+' · sürüyor' : durTxt(end-e.t)}</b>`; ln = 'w'; }
+        else { seg = `<span class="warn">Mola · <b class="num">${live ? dur(end-e.t)+' · sürüyor' : durTxt(end-e.t)}</b></span>`; ln = 'b'; }
+        if (live) ln += ' live';
+      }
+      h += `<div class="fl"><div class="rail"><span class="pt ${cls}"></span>${ln ? `<span class="ln ${ln}"></span>` : ''}</div>
+        <div class="tx"><div class="ev"><span>${title}</span><span class="num">${hm(e.t)}</span></div>${seg ? `<div class="seg">${seg}</div>` : ''}</div></div>`;
+    }
+    if (!day.ended && markT){
+      h += `<div class="fl"><div class="rail"><span class="pt" style="border-style:dashed;border-color:var(--blue)"></span></div>
+        <div class="tx"><div class="ev" style="color:var(--muted)"><span>${c.target ? 'Planlanan çıkış' : 'Tam mola ile çıkış'}</span><span class="num">${hm(markT)}</span></div></div></div>`;
+    }
+    el.innerHTML = h;
+  }
+
+  function tick(){
+    if (rollover()) { render(); return; }
+    const c = calc(S.today);
+    if (modeKey !== c.status + (afterEnd() ? '6' : '')) { render(); return; }
+
+    const [y,mo,d] = parts(S.today.date);
+    $('hdrDate').innerHTML = `${d} ${MONTHS[mo-1]} ${y}<small>${DAYS[new Date(y,mo-1,d).getDay()]}</small>`;
+    $('status').className = 'status s-' + c.status;
+    $('statusTxt').textContent = { none:'Henüz giriş yapılmadı', in:'Ofistesin', out:'Moladasın', end:'Gün bitti' }[c.status];
+    $('dayType').textContent = c.R.off ? c.R.name : `${c.R.name} · ${dur(c.R.req,false)}`;
+    const ln = $('lateNote');
+    if (c.late){ ln.style.display = 'inline-block'; ln.textContent = `Geç giriş · ${hm(c.first)}`; }
+    else ln.style.display = 'none';
+
+    $('workVal').textContent = dur(c.work);
+    $('workBox').classList.toggle('paused', c.status !== 'in');
+    $('barFill').style.width = c.R.off ? '0%' : Math.min(100, c.work / c.R.req * 100) + '%';
+    $('brkVal').textContent = dur(c.brk);
+    $('brkBox').classList.toggle('paused', c.status !== 'out');
+    $('brkLbl').textContent = `Toplam mola · ${c.breaks.length} adet`;
+
+    const en = $('exitNote');
+    if (c.R.off){ $('exitLbl').textContent = 'Çıkış'; $('exitVal').textContent = 'Serbest'; en.textContent = ''; }
+    else if (c.status === 'end'){ $('exitLbl').textContent = 'Gereken çıkış'; $('exitVal').textContent = hm(c.earliest); en.textContent = ''; }
+    else if (!c.first){ $('exitLbl').textContent = 'Tam mola ile çıkış'; $('exitVal').textContent = '--:--'; en.textContent = 'Giriş yapınca hesaplanır'; }
+    else {
+      $('exitLbl').textContent = 'Tam mola ile çıkış';
+      $('exitVal').textContent = hm(c.fullExit);
+      const left = c.base - c.brk;
+      en.innerHTML = left >= 0 ? `Kalan mola hakkı: ${durTxt(left)}` : `<span class="warn">Mola hakkı ${durTxt(-left)} aşıldı</span>`;
+    }
+    renderPlan(c);
+    const rv = $('remVal');
+    if (c.R.off){ $('remLbl').textContent = c.status === 'end' ? 'Çıkış' : 'Hedef'; rv.textContent = c.status === 'end' ? hm(c.exitT) : 'Yok'; rv.classList.remove('done'); }
+    else if (c.status === 'end'){ $('remLbl').textContent = 'Çıkış'; rv.textContent = hm(c.exitT); rv.classList.toggle('done', c.remaining === 0); }
+    else if (c.status === 'none'){ $('remLbl').textContent = 'Hedef'; rv.textContent = dur(c.R.req,false); rv.classList.remove('done'); }
+    else if (c.remaining === 0){ $('remLbl').textContent = 'Süre'; rv.textContent = 'Doldu ✓'; rv.classList.add('done'); }
+    else { $('remLbl').textContent = 'Kalan süre'; rv.textContent = dur(c.remaining); rv.classList.remove('done'); }
+
+    renderSummary(c);
+    renderFlow(c, S.today);
+  }
+
+  // ---- Hedefe göre mola hesaplama ----
+  function syncPlanInput(){
+    const c = calc(S.today), inp = $('planIn');
+    $('plan').style.display = c.R.off ? 'none' : 'block';
+    if (c.R.off || document.activeElement === inp) return;
+    inp.value = hm(c.planT);
+  }
+  function renderPlan(c){
+    if (c.R.off) return;
+    const el = $('planRes'), T = c.planT;
+    const rst = c.target ? `<button class="rst" data-m="planReset">Varsayılana dön (${hm(c.floor)})</button>` : '';
+    if (T < c.floor){ el.innerHTML = `<span class="bad">Bu saat olmaz, en erken çıkış ${hm(c.floor)}.</span>${rst ? '<br>'+rst : ''}`; return; }
+    if (!c.first){ el.innerHTML = `Giriş yapınca, çıkış hedefi ${hm(T)} için ne kadar mola yapabileceğin burada görünür.${rst ? '<br>'+rst : ''}`; return; }
+    if (c.status === 'end'){ el.innerHTML = `Gün bitti · çıkış ${hm(c.exitT)} (${hm(T)} hedeflenmişti)${rst ? '<br>'+rst : ''}`; return; }
+    const left = c.budget - c.brk;
+    if (c.budget < 0){
+      el.innerHTML = `<b class="big2 bad">Yetişmiyor</b>Hiç mola yapmasan bile en erken çıkış ${hm(c.earliest)}.${rst ? '<br>'+rst : ''}`;
+    } else if (left >= 0){
+      el.innerHTML = `<b class="big2 ok">${durTxt(left)}</b>kalan mola payın (çıkış hedefi ${hm(T)}) · toplam pay ${durTxt(c.budget)}, kullanılan ${durTxt(c.brk)}${rst ? '<br>'+rst : ''}`;
+    } else {
+      el.innerHTML = `<b class="big2 bad">${durTxt(-left)} aştın</b>Çıkış hedefi ${hm(T)} kaçtı. Yeni en erken çıkış: <b style="color:var(--text)">${hm(c.earliest)}</b>${rst ? '<br>'+rst : ''}`;
+    }
+  }
+  $('planIn').addEventListener('change', e => {
+    const v = e.target.value; if (!v) return;
+    const [h,m] = v.split(':').map(Number);
+    const t = at(S.today.date, h, m);
+    const floor = at(S.today.date, rules(S.today.date).endH);
+    S.today.target = t === floor ? null : t;
+    save(); e.target.blur(); render();
+  });
+
+  function renderHistory(){
+    const el = $('histList');
+    if (!S.history.length){ el.innerHTML = `<div class="empty">Geçmiş kayıt yok. Günler bittikçe burada listelenir.</div>`; return; }
+    el.innerHTML = S.history.map((d,i) => {
+      const c = calc(d);
+      const out = c.exitT ? hm(c.exitT) : '<span class="warn">çıkış yok</span>';
+      const ok = c.remaining === 0 || c.R.off;
+      return `<div class="hday" data-h="${i}">
+        <div class="top"><span class="d">${niceDate(d.date)}</span>
+          <span class="io num">${c.first ? hm(c.first) : '--:--'} – ${out}</span></div>
+        <div class="bot"><span>Mola <b class="num">${dur(c.brk,false)}</b></span>
+          <span>Çalışma <b class="num ${ok ? 'done' : 'warn'}">${dur(c.work,false)}</b></span>
+          ${c.late ? '<span class="warn">Geç giriş</span>' : ''}${c.R.off ? '<span>Tatil</span>' : ''}</div></div>`;
+    }).join('');
+  }
+
+  // ---- Otopark (isteğe bağlı) ----
+  function renderParking(){
+    const pk = S.today.parking;
+    const chip = (x, cls='') => `<button class="chip ${cls} ${pk && pk.spot === x ? 'on' : ''}" data-park="${x}">${x}</button>`;
+    $('park').innerHTML = `
+      <div class="ph"><b>🚗 Aracım nerede?</b><span>İsteğe bağlı</span></div>
+      <div class="sel">${pk ? `<b>${pk.spot}</b>kayıt ${hm(pk.t)} · değiştirmek için başka yere dokun` : 'Arabayla geldiysen park ettiğin yeri seç.'}</div>
+      <div class="chips">
+        ${SPOTS.slice(0,9).map(x => chip(x)).join('')}
+        <div class="rowx">${SPOTS.slice(9).map(x => chip(x)).join('')}</div>
+      </div>
+      ${pk ? '<button class="rst" data-park="__clear" style="margin-top:10px">Seçimi kaldır</button>' : ''}`;
+  }
+
+  function render(){ rollover(); renderActions(); renderHistory(); syncPlanInput(); renderParking(); tick(); }
+
+  // ---------- Tema ----------
+  const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const ICON_MOON = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
+  function applyTheme(){
+    const t = P.theme || 'dark';
+    document.documentElement.dataset.theme = t;
+    $('themeBtn').innerHTML = t === 'dark' ? ICON_MOON : ICON_SUN;
+    document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0b1118' : '#e9eff5';
+  }
+  $('themeBtn').addEventListener('click', () => { P.theme = (P.theme || 'dark') === 'dark' ? 'light' : 'dark'; savePref(); applyTheme(); });
+
+  // ---------- Çekmece ve alt sayfa ----------
+  const drawer = $('drawer'), scrim = $('scrim');
+  const openDrawer = () => { drawer.classList.add('on'); scrim.classList.add('on'); drawer.setAttribute('aria-hidden','false'); };
+  const closeDrawer = () => { drawer.classList.remove('on'); scrim.classList.remove('on'); drawer.setAttribute('aria-hidden','true'); };
+  scrim.addEventListener('click', closeDrawer);
+  // sağa kaydırarak kapatma
+  let sx = null;
+  drawer.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive:true });
+  drawer.addEventListener('touchend', e => { if (sx !== null && e.changedTouches[0].clientX - sx > 70) closeDrawer(); sx = null; });
+
+  const ov = $('ov'), sheet = $('sheet');
+  function openSheet(html){ sheet.innerHTML = html; ov.classList.add('on'); }
+  function closeSheet(){ ov.classList.remove('on'); sheet.innerHTML = ''; }
+  ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); });
+
+  function openDetail(i){
+    const d = S.history[i]; const c = calc(d);
+    const rows = c.breaks.length ? c.breaks.map((b,k) => `
+      <div class="row"><div>${k+1}. mola<div class="sub num">${hm(b.s)} – ${b.e ? hm(b.e) : '?'}</div></div>
+      <div class="num">${durTxt((b.e||b.s)-b.s)}</div></div>`).join('') : `<div class="empty">Mola yok</div>`;
+    const notes = [c.R.name, d.parking ? '🚗 ' + d.parking.spot : '', c.late ? '<span class="warn">Geç giriş</span>' : '', c.exitT ? '' : '<span class="warn">Günü bitir tuşuna basılmamış</span>'].filter(Boolean).join(' · ');
+    openSheet(`<h2>${niceDate(d.date)}</h2><p class="hint">${notes}</p>
+      <div class="stats">
+        <div><span>Giriş</span><b class="num">${c.first ? hms(c.first) : '--'}</b></div>
+        <div><span>Çıkış</span><b class="num">${c.exitT ? hms(c.exitT) : '--'}</b></div>
+        <div><span>Çalışma${c.R.off ? '' : ' (%'+pct(c.work,c.R.req)+')'}</span><b class="num ${c.remaining===0?'done':'warn'}">${dur(c.work)}</b></div>
+        <div><span>Toplam mola${c.R.off ? '' : ' (%'+pct(c.brk,c.R.allow)+')'}</span><b class="num">${dur(c.brk)}</b></div>
+        <div><span>Gereken çıkış</span><b class="num">${c.earliest ? hm(c.earliest) : '--'}</b></div>
+        <div><span>Eksik / fazla</span><b class="num">${c.R.off ? '-' : c.work >= c.R.req ? '+'+dur(c.work-c.R.req,false) : '−'+dur(c.R.req-c.work,false)}</b></div>
+      </div>
+      <div class="list">${rows}</div>
+      <div class="sbtns">
+        <button class="btn ghost" data-hedit="${i}">Düzenle</button>
+        <button class="btn ghost" data-hdel="${i}" style="color:var(--red)">Günü sil</button>
+      </div>
+      <div class="sbtns"><button class="btn ghost" data-m="closeSheet">Kapat</button></div>`);
+  }
+
+  // ---- Saat düzeltme editörü ----
+  let ED = null;
+  function openEditor(target){
+    const src = target === 'today' ? S.today : S.history[target];
+    ED = { target, day: JSON.parse(JSON.stringify(src)) };
+    drawEditor();
+  }
+  function drawEditor(err=''){
+    const d = ED.day, ev = d.events;
+    const label = (e,i) => {
+      if (e.type === 'in') return i === 0 ? 'İlk giriş' : 'Geri giriş';
+      if (d.ended && i === ev.length-1) return 'Günün çıkışı';
+      return 'Molaya çıkış';
+    };
+    const rows = ev.map((e,i) => {
+      const canDel = e.type === 'out' && !(d.ended && i === ev.length-1);
+      return `<div class="erow"><div class="k">${label(e,i)}<small class="num">${hms(e.t)}</small></div>
+        <input type="time" data-ei="${i}" value="${hm(e.t)}">
+        ${canDel ? `<button class="del" data-delbrk="${i}">Molayı sil</button>` : '<span style="width:86px"></span>'}</div>`;
+    }).join('') || `<div class="empty">Kayıt yok</div>`;
+    openSheet(`<h2>Saatleri düzenle</h2>
+      <p class="hint">${niceDate(d.date)} · Kart bastığın gerçek saatleri gir. Saat değişmezse saniye korunur.</p>
+      ${rows}
+      <div class="addb">
+        ${ev.length ? `<span>Unutulan mola ekle:</span><input type="time" id="addS"><span>–</span><input type="time" id="addE">`
+                    : `<span>İlk giriş:</span><input type="time" id="firstIn">`}
+      </div>
+      <div class="err">${err}</div>
+      <div class="sbtns">
+        <button class="btn ghost" data-m="closeSheet">Vazgeç</button>
+        <button class="btn green" data-edsave="1">Kaydet</button>
+      </div>`);
+  }
+  function readEditorTimes(){
+    const d = ED.day;
+    sheet.querySelectorAll('input[data-ei]').forEach(inp => {
+      const e = d.events[+inp.dataset.ei];
+      if (inp.value && inp.value !== hm(e.t)){ const [h,m] = inp.value.split(':').map(Number); e.t = at(d.date,h,m); }
+    });
+  }
+  function toT(v){ const [h,m] = v.split(':').map(Number); return at(ED.day.date,h,m); }
+  function saveEditor(){
+    const restore = msg => { const src = ED.target === 'today' ? S.today : S.history[ED.target]; ED.day = JSON.parse(JSON.stringify(src)); drawEditor(msg); };
+    readEditorTimes();
+    const d = ED.day;
+    const fi = $('firstIn'); if (fi && fi.value) d.events.push({ type:'in', t: toT(fi.value) });
+    const a = $('addS'), b = $('addE');
+    if (a && b && (a.value || b.value)){
+      if (!a.value || !b.value) return drawEditor('Eklenecek molanın iki saatini de gir.');
+      const s = toT(a.value), e = toT(b.value);
+      if (e <= s) return drawEditor('Mola bitişi başlangıçtan sonra olmalı.');
+      d.events.push({ type:'out', t:s }, { type:'in', t:e });
+      d.events.sort((x,y) => x.t - y.t);
+    }
+    const ev = d.events;
+    for (let i=0;i<ev.length;i++){
+      if (ev[i].type !== (i%2 === 0 ? 'in' : 'out'))
+        return restore('Saatler sırayla uyuşmuyor. Eklenen mola bir ofiste olma aralığının içinde olmalı.');
+      if (i && ev[i].t <= ev[i-1].t) return restore('Her saat bir öncekinden sonra olmalı.');
+    }
+    if (ED.target === 'today' && ev.length && ev[ev.length-1].t > Date.now()) return restore('Gelecekteki bir saat girilemez.');
+    if (d.ended && ev.length && ev[ev.length-1].type !== 'out') d.ended = false;
+    if (ED.target === 'today') S.today = d; else S.history[ED.target] = d;
+    save(); closeSheet(); render();
+  }
+
+  // ---------- Olaylar ----------
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button, .hday'); if (!t) return;
+    const ds = t.dataset;
+    if (ds.a === 'in') return push('in');
+    if (ds.a === 'out') return push('out');
+    if (ds.a === 'end') return endDay();
+    if (ds.v){
+      document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === t));
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === ds.v));
+      window.scrollTo(0,0); return;
+    }
+    if (ds.h !== undefined) return openDetail(+ds.h);
+    if (ds.m === 'close') return closeDrawer();
+    if (ds.m === 'closeSheet') return closeSheet();
+    if (ds.park){
+      if (ds.park === '__clear') S.today.parking = null;
+      else S.today.parking = { spot: ds.park, t: Date.now() };
+      save(); renderParking(); return;
+    }
+    if (ds.m === 'notifTest') return notifTest();
+    if (ds.m === 'planReset'){ S.today.target = null; save(); render(); return; }
+    if (ds.m === 'edit'){ closeDrawer(); return openEditor('today'); }
+    if (ds.m === 'endearly'){ if (confirm('Gün şimdi bitirilsin mi?')){ closeDrawer(); endDay(); } return; }
+    if (ds.m === 'resetToday'){
+      if (confirm('Bugünün tüm kayıtları silinsin mi?')){ S.today = { date: dayKey(), events:[], ended:false }; save(); closeDrawer(); render(); }
+      return;
+    }
+    if (ds.m === 'resetAll'){
+      if (confirm('Geçmiş dahil TÜM veriler silinecek. Emin misin?') && confirm('Son kez soruyorum: hepsi silinsin mi?')){
+        S = { today:null, history:[] }; save(); closeDrawer(); render();
+      } return;
+    }
+    if (ds.hedit !== undefined) return openEditor(+ds.hedit);
+    if (ds.hdel !== undefined){ if (confirm('Bu gün geçmişten silinsin mi?')){ S.history.splice(+ds.hdel,1); save(); closeSheet(); render(); } return; }
+    if (ds.delbrk !== undefined){ readEditorTimes(); const i = +ds.delbrk, ev = ED.day.events; ev.splice(i, ev[i+1] ? 2 : 1); drawEditor(); return; }
+    if (ds.edsave) return saveEditor();
+  });
+  $('menuBtn').addEventListener('click', openDrawer);
+  $('undoBtn').addEventListener('click', undo);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden){ load(); render(); } });
+  window.addEventListener('storage', () => { load(); render(); });
+
+  $('verToday').textContent = 'Mesai Takip ' + VERSION;
+  $('verMenu').textContent = 'Mesai Takip ' + VERSION;
+  // ---------- Site: çevrimdışı çalışma + bildirim testi ----------
+  let swReg = null;
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+  }
+  async function notifTest(){
+    const out = $('ntRes');
+    const say = t => { out.innerHTML = t; };
+    if (!location.protocol.startsWith('http')) return say('⚠️ Bildirim sadece site adresinden açılınca çalışır (indirilen dosyada çalışmaz).');
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) return say('❌ Bu tarayıcı bildirimleri desteklemiyor.');
+    let perm = Notification.permission;
+    if (perm === 'default') perm = await Notification.requestPermission();
+    if (perm !== 'granted') return say('❌ Bildirim izni verilmedi (' + perm + '). Chrome → Site ayarları → Bildirimler kısmından izin verilebilir. İzin verilemiyorsa şirket ayarı engelliyor olabilir.');
+    try {
+      const reg = swReg || await navigator.serviceWorker.ready;
+      await reg.showNotification('Mesai Takip · Test', {
+        body: 'Bildirim çubuğunu aç ve aşağıdaki butonlardan birine bas. Sayfa açılmadan yeni bir bildirim gelirse butonlar çalışıyor demektir.',
+        tag: 'mesai-test', renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
+        timestamp: Date.now() - 23 * 60000,
+        actions: [{ action:'a', title:'☕ Molaya çık' }, { action:'b', title:'🏢 Ofise girdim' }]
+      });
+      say('✅ Bildirim gönderildi. Şimdi bildirim çubuğuna bak:<br>1) Bildirim geldi mi?<br>2) Butonlar görünüyor mu?<br>3) Butona basınca uygulama açılmadan "çalıştı" bildirimi geldi mi?<br>4) Bildirimin üstünde "23 dk" gibi bir süre yazıyor mu?');
+    } catch(e){ say('❌ Bildirim gösterilemedi: ' + e.message); }
+  }
+
+  load(); applyTheme(); render();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
